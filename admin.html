@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Locatel Admin — Dashboard Central</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --red: #E24B4A;
+    --red-dark: #A32D2D;
+    --red-light: #FCEBEB;
+    --bg: #F0EEE8;
+    --surface: #FFFFFF;
+    --border: #E0DED6;
+    --text: #1a1a1a;
+    --muted: #6b6b68;
+    --success: #1D9E75;
+    --success-light: #E1F5EE;
+    --warning: #BA7517;
+    --warning-light: #FAEEDA;
+    --sidebar-w: 220px;
+  }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    min-height: 100vh;
+  }
+
+  /* Sidebar */
+  nav {
+    width: var(--sidebar-w);
+    background: #1a1a1a;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    left: 0; top: 0;
+    z-index: 10;
+  }
+  .nav-logo {
+    padding: 20px 20px 16px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .nav-logo-text { font-size: 18px; font-weight: 800; color: white; letter-spacing: -0.5px; }
+  .nav-logo-sub { font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 2px; letter-spacing: 0.5px; }
+  .aws-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: rgba(245,159,0,0.15);
+    border: 1px solid rgba(245,159,0,0.3);
+    border-radius: 6px;
+    font-size: 10px;
+    color: #F59F00;
+    font-weight: 700;
+    padding: 3px 7px;
+    margin-top: 8px;
+    letter-spacing: 0.3px;
+  }
+  .nav-section { padding: 14px 12px 4px; font-size: 10px; color: rgba(255,255,255,0.3); letter-spacing: 0.8px; font-weight: 600; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 16px;
+    color: rgba(255,255,255,0.55);
+    font-size: 13px;
+    cursor: pointer;
+    border-radius: 8px;
+    margin: 1px 8px;
+    transition: all 0.15s;
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .nav-item:hover, .nav-item.active {
+    background: rgba(255,255,255,0.08);
+    color: white;
+  }
+  .nav-item.active { background: var(--red); color: white; }
+  .nav-item svg { flex-shrink: 0; }
+  .nav-bottom {
+    margin-top: auto;
+    padding: 16px;
+    border-top: 1px solid rgba(255,255,255,0.06);
+    font-size: 11px;
+    color: rgba(255,255,255,0.25);
+  }
+  .status-row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .dot.green { background: #4ade80; animation: p 2s infinite; }
+  .dot.yellow { background: #f59f00; }
+  @keyframes p { 0%,100%{opacity:1}50%{opacity:.4} }
+
+  /* Main content */
+  .main { margin-left: var(--sidebar-w); flex: 1; padding: 28px; min-height: 100vh; }
+  .topbar {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 24px;
+  }
+  .page-title { font-size: 22px; font-weight: 700; }
+  .page-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .topbar-actions { display: flex; gap: 10px; align-items: center; }
+  .filter-select {
+    padding: 7px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: white;
+    font-size: 13px;
+    outline: none;
+    cursor: pointer;
+  }
+  .btn-refresh {
+    padding: 7px 16px;
+    background: var(--red);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 6px;
+    transition: background 0.15s;
+  }
+  .btn-refresh:hover { background: var(--red-dark); }
+  .last-update { font-size: 11px; color: var(--muted); }
+
+  /* KPI cards */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+  .kpi-card.red::before { background: var(--red); }
+  .kpi-card.green::before { background: var(--success); }
+  .kpi-card.amber::before { background: #F59F00; }
+  .kpi-card.blue::before { background: #378ADD; }
+  .kpi-label { font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; margin-bottom: 6px; }
+  .kpi-value { font-size: 26px; font-weight: 800; letter-spacing: -1px; }
+  .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .kpi-badge {
+    display: inline-flex; align-items: center; gap: 3px;
+    font-size: 11px; font-weight: 700;
+    padding: 2px 7px; border-radius: 6px;
+    margin-top: 5px;
+  }
+  .badge-up { background: var(--success-light); color: #0F6E56; }
+  .badge-down { background: var(--red-light); color: var(--red-dark); }
+  .badge-neutral { background: #F0EEE8; color: var(--muted); }
+
+  /* Charts row */
+  .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 22px; }
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .card-header {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    margin-bottom: 16px;
+  }
+  .card-title { font-size: 14px; font-weight: 700; }
+  .card-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .card-tag {
+    font-size: 11px; padding: 3px 9px;
+    border-radius: 6px; font-weight: 600;
+  }
+
+  /* Sedes table */
+  .sedes-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 22px;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    text-align: left;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  td { padding: 12px 12px; font-size: 13px; border-bottom: 1px solid var(--border); }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #FAFAF7; }
+  .sede-name { font-weight: 600; }
+  .sede-status {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11px; font-weight: 700;
+    padding: 3px 9px; border-radius: 6px;
+  }
+  .s-online { background: var(--success-light); color: #0F6E56; }
+  .s-offline { background: var(--red-light); color: var(--red-dark); }
+  .progress-bar {
+    height: 6px; background: var(--bg);
+    border-radius: 3px; overflow: hidden;
+    margin-top: 4px;
+  }
+  .progress-fill {
+    height: 100%; border-radius: 3px;
+    background: var(--red);
+    transition: width 0.5s;
+  }
+  .rank-badge {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 800;
+    background: var(--bg);
+    color: var(--muted);
+  }
+  .rank-badge.top { background: #FFF8E6; color: #7C5A00; }
+
+  /* Ventas recientes */
+  .recent-sales { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .sale-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .sale-item:last-child { border-bottom: none; }
+  .sale-id { font-size: 12px; font-weight: 700; font-family: monospace; color: var(--red); }
+  .sale-sede { font-size: 11px; color: var(--muted); }
+  .sale-total { font-size: 13px; font-weight: 700; }
+  .sale-time { font-size: 11px; color: var(--muted); }
+  .sale-method {
+    font-size: 10px; padding: 2px 7px;
+    border-radius: 5px; font-weight: 600;
+    background: #EAF3DE; color: #3B6D11;
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">
+    <div class="nav-logo-text">LOCATEL</div>
+    <div class="nav-logo-sub">PANEL ADMINISTRATIVO</div>
+    <div class="aws-chip">☁ AWS Cloud</div>
+  </div>
+
+  <div class="nav-section">REPORTES</div>
+  <a class="nav-item active" href="#">
+    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+    Dashboard
+  </a>
+  <a class="nav-item" href="#">
+    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="22,12 18,12 15,21 9,3 6,12 2,12"/></svg>
+    Ventas en tiempo real
+  </a>
+  <a class="nav-item" href="#">
+    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/></svg>
+    Reportes
+  </a>
+
+  <div class="nav-section">GESTIÓN</div>
+  <a class="nav-item" href="#">
+    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+    Sedes
+  </a>
+  <a class="nav-item" href="#">
+    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 7H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+    Inventario
+  </a>
+  <a class="nav-item" href="#">
+    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    Usuarios
+  </a>
+
+  <div class="nav-bottom">
+    <div class="status-row"><div class="dot green"></div><span>EC2 activo</span></div>
+    <div class="status-row"><div class="dot green"></div><span>RDS conectado</span></div>
+    <div style="margin-top:8px; font-size:10px;">Proyecto UNIMINUTO<br>Migración a la Nube</div>
+  </div>
+</nav>
+
+<div class="main">
+  <div class="topbar">
+    <div>
+      <div class="page-title">Dashboard Central</div>
+      <div class="page-sub">Todas las sedes — datos desde AWS RDS</div>
+    </div>
+    <div class="topbar-actions">
+      <select class="filter-select" id="periodoSelect" onchange="refreshData()">
+        <option value="hoy">Hoy</option>
+        <option value="semana">Esta semana</option>
+        <option value="mes">Este mes</option>
+      </select>
+      <select class="filter-select" id="sedeFilter" onchange="refreshData()">
+        <option value="todas">Todas las sedes</option>
+        <option value="chapinero">Chapinero</option>
+        <option value="calle94">Calle 94</option>
+        <option value="cedritos">Cedritos</option>
+        <option value="galerias">Galerías</option>
+        <option value="calima">Calima</option>
+        <option value="pepe_sierra">Pepe Sierra</option>
+      </select>
+      <button class="btn-refresh" onclick="refreshData()">
+        <svg width="14" height="14" fill="none" stroke="white" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="23,4 23,10 17,10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        Actualizar
+      </button>
+    </div>
+  </div>
+
+  <!-- Última actualización -->
+  <div class="last-update" id="lastUpdate" style="margin-bottom:16px; color:var(--muted); font-size:12px;">
+    ↻ Última actualización: <span id="updateTime">—</span>
+  </div>
+
+  <!-- KPIs -->
+  <div class="kpi-grid">
+    <div class="kpi-card red">
+      <div class="kpi-label">Ventas totales</div>
+      <div class="kpi-value" id="kpiVentas">$—</div>
+      <div class="kpi-sub" id="kpiVentasSub">todas las sedes</div>
+      <div class="kpi-badge badge-up" id="kpiBadge1">▲ +12.4%</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Transacciones</div>
+      <div class="kpi-value" id="kpiTx">—</div>
+      <div class="kpi-sub">ventas registradas</div>
+      <div class="kpi-badge badge-up">▲ +8.1%</div>
+    </div>
+    <div class="kpi-card amber">
+      <div class="kpi-label">Ticket promedio</div>
+      <div class="kpi-value" id="kpiTicket">$—</div>
+      <div class="kpi-sub">por transacción</div>
+      <div class="kpi-badge badge-neutral">→ +1.2%</div>
+    </div>
+    <div class="kpi-card blue">
+      <div class="kpi-label">Sedes activas</div>
+      <div class="kpi-value" id="kpiSedes">6/6</div>
+      <div class="kpi-sub">conectadas a RDS</div>
+      <div class="kpi-badge badge-up">● En línea</div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-row">
+    <div class="chart-card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Ventas por hora</div>
+          <div class="card-sub">Hoy — todas las sedes</div>
+        </div>
+        <span class="card-tag" style="background:var(--red-light);color:var(--red-dark)">En vivo</span>
+      </div>
+      <canvas id="chartHoras" height="200"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Ventas por sede</div>
+          <div class="card-sub">Distribución del período</div>
+        </div>
+        <span class="card-tag" style="background:var(--success-light);color:#0F6E56">RDS</span>
+      </div>
+      <canvas id="chartSedes" height="200"></canvas>
+    </div>
+  </div>
+
+  <!-- Tabla sedes -->
+  <div class="sedes-card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Rendimiento por sede</div>
+        <div class="card-sub">Comparativo del período seleccionado</div>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Sede</th>
+          <th>Estado</th>
+          <th>Ventas</th>
+          <th>Transacciones</th>
+          <th>Ticket prom.</th>
+          <th>% del total</th>
+          <th>Tendencia</th>
+        </tr>
+      </thead>
+      <tbody id="sedesTableBody"></tbody>
+    </table>
+  </div>
+
+  <!-- Ventas recientes -->
+  <div class="recent-sales">
+    <div class="chart-card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Últimas ventas</div>
+          <div class="card-sub">Registradas en AWS RDS</div>
+        </div>
+      </div>
+      <div id="recentSalesList"></div>
+    </div>
+    <div class="chart-card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Métodos de pago</div>
+          <div class="card-sub">Distribución del período</div>
+        </div>
+      </div>
+      <canvas id="chartPagos" height="220"></canvas>
+    </div>
+  </div>
+</div>
+
+<script>
+// CONFIGURAR AQUÍ
+const API_URL = 'http://18.217.68.39:3000';
+
+const SEDES = [
+  { id:'chapinero', nombre:'Chapinero' },
+  { id:'calle94', nombre:'Calle 94' },
+  { id:'cedritos', nombre:'Cedritos' },
+  { id:'galerias', nombre:'Galerías' },
+  { id:'calima', nombre:'Calima' },
+  { id:'pepe_sierra', nombre:'Pepe Sierra' },
+];
+
+// ---- Datos demo (se usan si el backend no responde) ----
+function generateDemoData(periodo) {
+  const multiplier = periodo === 'mes' ? 22 : periodo === 'semana' ? 5 : 1;
+  const sedesData = SEDES.map((s, i) => {
+    const base = [38, 45, 28, 52, 31, 35][i];
+    const tx = Math.round((base + Math.random()*10) * multiplier);
+    const ticket = Math.round(28000 + Math.random()*20000);
+    return {
+      ...s,
+      ventas: tx * ticket,
+      transacciones: tx,
+      ticket_promedio: ticket,
+      online: true,
+    };
+  });
+
+  const totalVentas = sedesData.reduce((s,d) => s + d.ventas, 0);
+  sedesData.forEach(d => d.pct = ((d.ventas / totalVentas)*100).toFixed(1));
+  sedesData.sort((a,b) => b.ventas - a.ventas);
+
+  const horasData = Array.from({length:12}, (_,i) => ({
+    hora: `${8+i}:00`,
+    valor: Math.round(800000 + Math.random()*1200000)
+  }));
+
+  const metodosPago = {
+    'Efectivo': 38,
+    'Tarjeta débito': 28,
+    'Tarjeta crédito': 22,
+    'Nequi/Daviplata': 12,
+  };
+
+  const recentSales = Array.from({length:8}, (_,i) => {
+    const sede = SEDES[Math.floor(Math.random()*6)];
+    const hour = Math.floor(Math.random()*10 + 8);
+    const min = Math.floor(Math.random()*60);
+    const methods = ['Efectivo','T. débito','T. crédito','Nequi'];
+    return {
+      id: `LCTL-${sede.id.toUpperCase()}-${1100+i}`,
+      sede: sede.nombre,
+      total: Math.round(15000 + Math.random()*85000),
+      hora: `${hour}:${min.toString().padStart(2,'0')}`,
+      metodo: methods[Math.floor(Math.random()*4)],
+    };
+  }).sort((a,b) => b.hora.localeCompare(a.hora));
+
+  return { sedesData, totalVentas, horasData, metodosPago, recentSales };
+}
+
+let chartHoras, chartSedes, chartPagos;
+
+async function refreshData() {
+  const periodo = document.getElementById('periodoSelect').value;
+  const sedeFilter = document.getElementById('sedeFilter').value;
+
+  let data;
+  try {
+    const res = await fetch(`${API_URL}/stats?periodo=${periodo}&sede=${sedeFilter}`, { signal: AbortSignal.timeout(3000) });
+    if (!res.ok) throw new Error();
+    data = await res.json();
+  } catch {
+    data = generateDemoData(periodo);
+    console.info('Usando datos demo — backend no disponible');
+  }
+
+  const { sedesData, totalVentas, horasData, metodosPago, recentSales } = data;
+  const totalTx = sedesData.reduce((s,d) => s + d.transacciones, 0);
+  const avgTicket = Math.round(totalVentas / totalTx);
+
+  // KPIs
+  document.getElementById('kpiVentas').textContent = '$' + Math.round(totalVentas).toLocaleString('es-CO');
+  document.getElementById('kpiTx').textContent = totalTx.toLocaleString('es-CO');
+  document.getElementById('kpiTicket').textContent = '$' + avgTicket.toLocaleString('es-CO');
+  document.getElementById('updateTime').textContent = new Date().toLocaleTimeString('es-CO');
+
+  // Tabla sedes
+  const tbody = document.getElementById('sedesTableBody');
+  tbody.innerHTML = sedesData.map((s, i) => `
+    <tr>
+      <td><div class="rank-badge ${i<3?'top':''}">${i+1}</div></td>
+      <td><div class="sede-name">${s.nombre}</div></td>
+      <td><span class="sede-status ${s.online?'s-online':'s-offline'}"><div class="dot ${s.online?'green':''}"></div>${s.online?'En línea':'Offline'}</span></td>
+      <td><strong>$${Math.round(s.ventas).toLocaleString('es-CO')}</strong></td>
+      <td>${s.transacciones}</td>
+      <td>$${Math.round(s.ticket_promedio).toLocaleString('es-CO')}</td>
+      <td>
+        <div style="font-size:12px;font-weight:700;">${s.pct}%</div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${s.pct}%"></div></div>
+      </td>
+      <td style="color:var(--success);font-weight:700;font-size:13px;">▲ ${(Math.random()*15+2).toFixed(1)}%</td>
+    </tr>
+  `).join('');
+
+  // Ventas recientes
+  document.getElementById('recentSalesList').innerHTML = recentSales.map(s => `
+    <div class="sale-item">
+      <div>
+        <div class="sale-id">${s.id}</div>
+        <div class="sale-sede">${s.sede} · ${s.hora}</div>
+      </div>
+      <div style="text-align:right">
+        <div class="sale-total">$${s.total.toLocaleString('es-CO')}</div>
+        <span class="sale-method">${s.metodo}</span>
+      </div>
+    </div>
+  `).join('');
+
+  // Chart horas
+  if (chartHoras) chartHoras.destroy();
+  chartHoras = new Chart(document.getElementById('chartHoras'), {
+    type: 'bar',
+    data: {
+      labels: horasData.map(h => h.hora),
+      datasets: [{
+        label: 'Ventas ($)',
+        data: horasData.map(h => h.valor),
+        backgroundColor: 'rgba(226,75,74,0.15)',
+        borderColor: '#E24B4A',
+        borderWidth: 2,
+        borderRadius: 6,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: {
+          grid: { color: 'rgba(0,0,0,0.05)' },
+          ticks: { callback: v => '$' + (v/1000).toFixed(0) + 'k', font: { size: 11 } }
+        },
+        x: { grid: { display: false }, ticks: { font: { size: 11 } } }
+      }
+    }
+  });
+
+  // Chart sedes (doughnut)
+  if (chartSedes) chartSedes.destroy();
+  const sedeColors = ['#E24B4A','#378ADD','#1D9E75','#F59F00','#7F77DD','#D4537E'];
+  chartSedes = new Chart(document.getElementById('chartSedes'), {
+    type: 'doughnut',
+    data: {
+      labels: sedesData.map(s => s.nombre),
+      datasets: [{
+        data: sedesData.map(s => s.ventas),
+        backgroundColor: sedeColors,
+        borderWidth: 2,
+        borderColor: '#fff',
+      }]
+    },
+    options: {
+      responsive: true,
+      cutout: '65%',
+      plugins: {
+        legend: {
+          position: 'right',
+          labels: { font: { size: 12 }, boxWidth: 12, padding: 12 }
+        }
+      }
+    }
+  });
+
+  // Chart pagos (pie)
+  if (chartPagos) chartPagos.destroy();
+  chartPagos = new Chart(document.getElementById('chartPagos'), {
+    type: 'doughnut',
+    data: {
+      labels: Object.keys(metodosPago),
+      datasets: [{
+        data: Object.values(metodosPago),
+        backgroundColor: ['#1a1a1a','#E24B4A','#378ADD','#1D9E75'],
+        borderWidth: 2,
+        borderColor: '#fff',
+      }]
+    },
+    options: {
+      responsive: true,
+      cutout: '60%',
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { font: { size: 12 }, boxWidth: 12, padding: 10 }
+        }
+      }
+    }
+  });
+}
+
+refreshData();
+// Auto-refresh cada 30 segundos
+setInterval(refreshData, 30000);
+</script>
+</body>
+</html>
